@@ -13,7 +13,8 @@ class Config:
             "cache_enabled": True,
             "max_tokens": 2048,
             "temperature": 0.7,
-            "voice_enabled": True
+            "voice_enabled": True,
+            "model": "phi3-mini:latest"
         }
         self.config = self.load_config()
         
@@ -83,4 +84,13 @@ class Config:
     def set_voice_enabled(self, enabled: bool):
         """Enable/disable voice input"""
         self.config["voice_enabled"] = enabled
+        self.save_config(self.config)
+        
+    def get_model(self) -> str:
+        """Get current model setting"""
+        return self.config.get("model", "phi3-mini:latest")
+        
+    def set_model(self, model: str):
+        """Set model and save configuration"""
+        self.config["model"] = model
         self.save_config(self.config) 

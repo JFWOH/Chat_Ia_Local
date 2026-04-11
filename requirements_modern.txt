@@ -1,0 +1,15 @@
+customtkinter>=5.2.2
+aiohttp>=3.9.3
+sentence-transformers>=2.2.2
+torch
+torchaudio
+transformers>=4.37.2
+numpy
+sqlite3worker
+python-dotenv
+markdown
+sounddevice
+soundfile
+huggingface-hub
+pynvml
+reportlab

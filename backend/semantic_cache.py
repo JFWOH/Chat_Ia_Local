@@ -1,5 +1,4 @@
 import sqlite3
-from sentence_transformers import SentenceTransformer
 import numpy as np
 from typing import Optional, Tuple
 import json
@@ -13,9 +12,19 @@ class SemanticCache:
         self.logger = setup_logger()
         self.similarity_threshold = similarity_threshold
         self.db_path = db_path
-        self.model = SentenceTransformer('all-MiniLM-L6-v2')
+        self._model = None # Lazy loading
         self.setup_database()
         
+    @property
+    def model(self):
+        """Lazy load the SentenceTransformer model"""
+        if self._model is None:
+            self.logger.info("Loading SentenceTransformer model...")
+            from sentence_transformers import SentenceTransformer
+            self._model = SentenceTransformer('all-MiniLM-L6-v2')
+            self.logger.info("SentenceTransformer model loaded.")
+        return self._model
+
     def setup_database(self):
         """Initialize SQLite database and create tables"""
         try:
@@ -41,16 +50,17 @@ class SemanticCache:
     def get_embedding(self, text: str) -> np.ndarray:
         """Generate embedding for text"""
         return self.model.encode(text)
-        
+
     def cosine_similarity(self, a: np.ndarray, b: np.ndarray) -> float:
         """Calculate cosine similarity between two embeddings"""
         return np.dot(a, b) / (np.linalg.norm(a) * np.linalg.norm(b))
         
     def get(self, prompt: str) -> Optional[str]:
         """Get cached response if similar prompt exists"""
+        conn = None
         try:
             prompt_embedding = self.get_embedding(prompt)
-            
+
             conn = sqlite3.connect(self.db_path)
             cursor = conn.cursor()
             
@@ -70,30 +80,38 @@ class SemanticCache:
         except Exception as e:
             self.logger.error(f"Error retrieving from cache: {str(e)}")
             return None
-            
+
         finally:
-            conn.close()
+            if conn:
+                conn.close()
             
-    def add(self, prompt: str, response: str):
-        """Add new prompt-response pair to cache"""
+    def add(self, prompt: str, response: str, embedding: Optional[np.ndarray] = None):
+        """Add new prompt-response pair to cache.
+
+        Aceita embedding pré-computado para evitar recalcular quando já foi
+        gerado em get().
+        """
+        conn = None
         try:
-            embedding = self.get_embedding(prompt)
-            
+            if embedding is None:
+                embedding = self.get_embedding(prompt)
+
             conn = sqlite3.connect(self.db_path)
             cursor = conn.cursor()
-            
+
             cursor.execute(
                 "INSERT INTO cache (prompt, response, embedding) VALUES (?, ?, ?)",
                 (prompt, response, embedding.tobytes())
             )
-            
+
             conn.commit()
-            
+
         except Exception as e:
             self.logger.error(f"Error adding to cache: {str(e)}")
-            
+
         finally:
-            conn.close()
+            if conn:
+                conn.close()
             
     def clear(self):
         """Clear all cached entries"""
@@ -105,4 +123,4 @@ class SemanticCache:
         except Exception as e:
             self.logger.error(f"Error clearing cache: {str(e)}")
         finally:
-            conn.close() 
+            conn.close()
